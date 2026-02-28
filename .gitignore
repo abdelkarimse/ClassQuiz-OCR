@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Environment
+.env
+
+# FastAPI/Uploads
+uploads/
+results/
+
+# VS Code
+.vscode/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+
+# Misc
+*.sqlite3
+*.db
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Backup
+*.bak
+*.swp
+*.swo

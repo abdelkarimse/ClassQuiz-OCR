@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>ClassQuiz OCR v2 — نظام استخراج الإجابات</title>
+  <style>
+    :root {
+      --bg:#0d1117; --surface:#161b22; --surface2:#21262d;
+      --border:#30363d; --accent:#58a6ff; --accent2:#f78166;
+      --green:#3fb950; --yellow:#d29922; --purple:#bc8cff;
+      --text:#e6edf3; --muted:#8b949e;
+      --radius:12px; --font:'Segoe UI',Tahoma,'Arabic Typesetting',Arial,sans-serif;
+    }
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{background:var(--bg);color:var(--text);font-family:var(--font);min-height:100vh;padding:1.2rem}
+
+    /* ── Header ── */
+    header{display:flex;align-items:center;gap:1rem;padding:1rem 1.5rem;
+      background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);margin-bottom:1.2rem}
+    .logo{font-size:1.7rem;font-weight:800;letter-spacing:-1px}
+    .logo .c1{color:var(--accent)}.logo .c2{color:var(--accent2)}
+    .tagline{color:var(--muted);font-size:0.85rem;margin-top:2px}
+    .version-chip{margin-right:auto;background:rgba(88,166,255,.12);border:1px solid var(--accent);
+      border-radius:99px;padding:2px 10px;font-size:0.75rem;color:var(--accent)}
+
+    /* ── Layout ── */
+    .grid{display:grid;grid-template-columns:360px 1fr;gap:1.2rem;align-items:start}
+    @media(max-width:820px){.grid{grid-template-columns:1fr}}
+
+    /* ── Panel ── */
+    .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:1.3rem}
+    .panel+.panel{margin-top:1rem}
+    .panel-title{font-size:.9rem;font-weight:700;color:var(--accent);margin-bottom:1rem;
+      display:flex;align-items:center;gap:.4rem}
+
+    /* ── Form ── */
+    label{display:block;font-size:.8rem;color:var(--muted);margin-bottom:.3rem}
+    input[type=password]{width:100%;background:var(--bg);border:1px solid var(--border);
+      border-radius:8px;color:var(--text);font-family:monospace;font-size:.82rem;
+      padding:.55rem .75rem;margin-bottom:.9rem}
+    input:focus{outline:none;border-color:var(--accent)}
+
+    /* ── Tabs ── */
+    .tabs{display:flex;gap:.4rem;margin-bottom:.9rem}
+    .tab{flex:1;padding:.45rem;border:1px solid var(--border);border-radius:7px;
+      background:transparent;color:var(--muted);cursor:pointer;font-size:.82rem;transition:all .2s}
+    .tab.active{background:var(--accent);color:#000;border-color:var(--accent);font-weight:700}
+
+    /* ── Drop zone ── */
+    #drop-zone{border:2px dashed var(--border);border-radius:10px;padding:1.8rem 1rem;
+      text-align:center;cursor:pointer;transition:all .2s;margin-bottom:.9rem}
+    #drop-zone:hover,#drop-zone.drag-over{border-color:var(--accent);background:rgba(88,166,255,.05)}
+    #drop-zone .dz-icon{font-size:2.2rem;margin-bottom:.4rem}
+    #drop-zone p{color:var(--muted);font-size:.85rem}
+    #drop-zone strong{color:var(--accent)}
+    #file-input{display:none}
+
+    /* ── File chips ── */
+    .file-chip{display:flex;align-items:center;justify-content:space-between;
+      background:var(--bg);border:1px solid var(--border);border-radius:6px;
+      padding:.35rem .65rem;margin-bottom:.35rem;font-size:.78rem}
+    .file-chip .name{color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+    .file-chip .rm{cursor:pointer;color:var(--accent2);padding:0 4px}
+
+    /* ── Buttons ── */
+    .btn{width:100%;padding:.7rem;border:none;border-radius:8px;
+      font-size:.9rem;font-weight:600;cursor:pointer;transition:opacity .2s}
+    .btn-primary{background:var(--accent);color:#000}
+    .btn-primary:hover:not(:disabled){opacity:.85}
+    .btn-primary:disabled{opacity:.4;cursor:not-allowed}
+    .btn-sec{background:var(--surface2);color:var(--text);margin-top:.4rem}
+
+    /* ── Spinner ── */
+    .spin{display:inline-block;width:14px;height:14px;
+      border:2px solid rgba(0,0,0,.25);border-top-color:#000;
+      border-radius:50%;animation:spin .7s linear infinite;vertical-align:middle;margin-right:.3rem}
+    @keyframes spin{to{transform:rotate(360deg)}}
+
+    /* ── Progress ── */
+    #prog-wrap{display:none;margin-top:.9rem}
+    .prog-outer{background:var(--border);border-radius:99px;height:5px;overflow:hidden}
+    .prog-inner{background:var(--accent);height:100%;width:0%;transition:width .3s}
+    .prog-label{color:var(--muted);font-size:.75rem;margin-top:.35rem;text-align:center}
+
+    /* ── Summary bar ── */
+    #summary{display:none;flex-wrap:wrap;gap:1rem;align-items:center;
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:var(--radius);padding:.8rem 1.2rem;margin-bottom:1rem}
+    .stat{text-align:center}
+    .stat-v{font-size:1.3rem;font-weight:700;color:var(--accent)}
+    .stat-l{font-size:.72rem;color:var(--muted)}
+
+    /* ── Download strip ── */
+    #dl-strip{display:none;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap}
+    .dl-btn{display:inline-flex;align-items:center;gap:.35rem;
+      background:var(--surface);border:1px solid var(--border);
+      border-radius:8px;padding:.45rem .85rem;color:var(--text);
+      text-decoration:none;font-size:.82rem;cursor:pointer}
+    .dl-btn:hover{border-color:var(--accent);color:var(--accent)}
+
+    /* ── Result card ── */
+    .card{background:var(--bg);border:1px solid var(--border);border-radius:10px;
+      padding:1.1rem;margin-bottom:.9rem;
+      animation:fadeUp .3s ease forwards;opacity:0}
+    @keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+    .card-header{display:flex;align-items:flex-start;justify-content:space-between;
+      margin-bottom:.9rem;flex-wrap:wrap;gap:.4rem}
+    .card-filename{font-weight:700;color:var(--accent);font-size:.92rem}
+    .card-sub{font-size:.75rem;color:var(--muted);margin-top:1px}
+
+    .badges{display:flex;gap:.35rem;flex-wrap:wrap}
+    .badge{display:inline-block;padding:2px 8px;border-radius:99px;font-size:.72rem;font-weight:600}
+    .b-ar{background:rgba(247,129,102,.13);color:var(--accent2);border:1px solid var(--accent2)}
+    .b-fr{background:rgba(63,185,80,.13);color:var(--green);border:1px solid var(--green)}
+    .b-en{background:rgba(88,166,255,.13);color:var(--accent);border:1px solid var(--accent)}
+    .b-mx{background:rgba(210,153,34,.13);color:var(--yellow);border:1px solid var(--yellow)}
+    .b-type{background:rgba(188,140,255,.13);color:var(--purple);border:1px solid var(--purple)}
+    .b-good{background:rgba(63,185,80,.13);color:var(--green);border:1px solid var(--green)}
+    .b-ok{background:rgba(210,153,34,.13);color:var(--yellow);border:1px solid var(--yellow)}
+    .b-poor{background:rgba(247,129,102,.13);color:var(--accent2);border:1px solid var(--accent2)}
+    .b-err{background:rgba(247,129,102,.2);color:var(--accent2);border:1px solid var(--accent2)}
+
+    /* ── Info grid ── */
+    .info-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.9rem}
+    .info-item{background:var(--surface);border-radius:6px;padding:.45rem .65rem}
+    .info-item .k{font-size:.7rem;color:var(--muted);margin-bottom:1px}
+    .info-item .v{font-size:.84rem;direction:rtl}
+
+    /* ── Section label ── */
+    .sec-lbl{font-size:.7rem;color:var(--muted);text-transform:uppercase;
+      letter-spacing:.05em;margin-bottom:.35rem;margin-top:.9rem}
+
+    /* ── OCR raw text ── */
+    .ocr-raw{background:var(--surface);border:1px solid var(--border);border-radius:8px;
+      padding:.75rem .9rem;font-size:.84rem;white-space:pre-wrap;direction:rtl;
+      line-height:1.85;max-height:260px;overflow-y:auto;color:var(--text)}
+
+    /* ── Q&A blocks ── */
+    .qa-block{background:var(--surface);border-right:3px solid var(--accent);
+      border-radius:0 8px 8px 0;padding:.65rem .9rem;margin-bottom:.5rem}
+    .qa-q{font-size:.75rem;color:var(--muted);margin-bottom:.25rem;direction:rtl}
+    .qa-a{font-size:.87rem;direction:rtl;line-height:1.7;white-space:pre-wrap}
+    .qa-a.blank{color:var(--muted);font-style:italic}
+    .qa-meta{display:flex;gap:.5rem;margin-top:.25rem;flex-wrap:wrap}
+    .qa-score{font-size:.7rem;color:var(--yellow)}
+    .qa-flag{font-size:.7rem;color:var(--accent2)}
+    .qa-type{font-size:.7rem;color:var(--purple)}
+
+    /* ── Stage timing ── */
+    .stage-bar{display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.6rem}
+    .stage-chip{background:var(--surface);border:1px solid var(--border);
+      border-radius:6px;padding:2px 7px;font-size:.7rem;color:var(--muted)}
+    .stage-chip span{color:var(--text)}
+
+    /* ── Confidence note ── */
+    .conf-note{background:rgba(210,153,34,.07);border:1px solid rgba(210,153,34,.25);
+      border-radius:6px;padding:.45rem .75rem;font-size:.78rem;color:var(--yellow);margin-top:.7rem}
+    .err-note{background:rgba(247,129,102,.1);border:1px solid var(--accent2);
+      border-radius:6px;padding:.45rem .75rem;font-size:.78rem;color:var(--accent2);margin-top:.6rem}
+
+    /* ── Error box ── */
+    #err-box{display:none;background:rgba(247,129,102,.1);border:1px solid var(--accent2);
+      border-radius:8px;padding:.7rem .9rem;color:var(--accent2);margin-top:.9rem;font-size:.88rem}
+
+    /* ── Empty state ── */
+    #empty{text-align:center;padding:3rem 1rem}
+    #empty .ei{font-size:3rem;margin-bottom:.8rem}
+    #empty p{color:var(--muted);font-size:.9rem}
+
+    /* ── Pipeline info cards ── */
+    .pipe-steps{display:grid;grid-template-columns:1fr 1fr;gap:.5rem;margin-top:.5rem}
+    .pipe-step{background:var(--bg);border:1px solid var(--border);
+      border-radius:8px;padding:.6rem .8rem}
+    .pipe-step .ps-num{font-size:.7rem;color:var(--accent);font-weight:700;margin-bottom:2px}
+    .pipe-step .ps-name{font-size:.8rem;font-weight:600}
+    .pipe-step .ps-desc{font-size:.72rem;color:var(--muted);margin-top:2px}
+  </style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="logo"><span class="c1">Class</span><span class="c2">Quiz</span> <span style="color:var(--text);font-weight:400">OCR</span></div>
+    <div class="tagline">نظام استخراج الإجابات المكتوبة — عربي · فرنسي · إنجليزي</div>
+  </div>
+  <div class="version-chip">v2 · Mistral Large 3</div>
+</header>
+
+<div class="grid">
+<!-- ── LEFT ────────────────────────────────────────────── -->
+<div>
+  <div class="panel">
+    <div class="panel-title">⚙️ الإعدادات</div>
+
+
+    <label>📋 وضع المعالجة</label>
+    <div class="tabs">
+      <button class="tab active" onclick="setMode('single',this)">📄 صورة واحدة</button>
+      <button class="tab" onclick="setMode('batch',this)">📚 دفعة متعددة</button>
+    </div>
+
+    <div id="drop-zone" onclick="document.getElementById('file-input').click()">
+      <div class="dz-icon">🖼️</div>
+      <p>اسحب ورقة الامتحان هنا أو <strong>اضغط للاختيار</strong></p>
+      <p style="font-size:.75rem;margin-top:.3rem">JPG · PNG · WEBP · BMP</p>
+      <input type="file" id="file-input" accept="image/*"/>
+    </div>
+
+    <div id="file-list"></div>
+
+    <button class="btn btn-primary" id="run-btn" onclick="runOCR()" disabled>
+      <span id="btn-lbl">اختر صورة أولاً</span>
+    </button>
+    <button class="btn btn-sec" onclick="clearAll()">🗑️ مسح الكل</button>
+
+    <div id="prog-wrap">
+      <div class="prog-outer"><div class="prog-inner" id="prog-inner"></div></div>
+      <div class="prog-label" id="prog-lbl">جارٍ المعالجة…</div>
+    </div>
+    <div id="err-box"></div>
+  </div>
+
+
+</div>
+
+<!-- ── RIGHT ───────────────────────────────────────────── -->
+<div>
+  <div id="summary">
+    <div class="stat"><div class="stat-v" id="st-total">0</div><div class="stat-l">إجمالي</div></div>
+    <div class="stat"><div class="stat-v" id="st-ok" style="color:var(--green)">0</div><div class="stat-l">ناجح</div></div>
+    <div class="stat"><div class="stat-v" id="st-err" style="color:var(--accent2)">0</div><div class="stat-l">خطأ</div></div>
+    <div class="stat"><div class="stat-v" id="st-ans" style="color:var(--purple)">0</div><div class="stat-l">إجابة</div></div>
+    <div class="stat"><div class="stat-v" id="st-time">0s</div><div class="stat-l">الوقت</div></div>
+  </div>
+
+  <div id="dl-strip">
+    <a id="dl-link" class="dl-btn">📥 تحميل JSON</a>
+    <button class="dl-btn" onclick="copyRaw()">📋 نسخ النصوص</button>
+    <button class="dl-btn" onclick="downloadCSV()">📊 تحميل CSV</button>
+  </div>
+
+  <div id="results-panel" style="display:none">
+    <div class="panel-title">📑 نتائج الاستخراج</div>
+    <div id="cards"></div>
+  </div>
+
+  <div id="empty" class="panel">
+    <div class="ei">📄</div>
+    <p>ارفع صور أوراق الامتحانات للبدء في الاستخراج الذكي</p>
+    <p style="margin-top:.5rem;font-size:.8rem">يدعم النظام: العربية · الفرنسية · الإنجليزية · المختلطة</p>
+  </div>
+</div>
+</div>
+
+<script>
+let mode = 'single', selectedFiles = [], allResults = [];
+let key = '';
+
+function setMode(m, btn) {
+  mode = m;
+  document.querySelectorAll('.tab').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('file-input').multiple = (m === 'batch');
+}
+
+// Drop zone
+const dz = document.getElementById('drop-zone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('drag-over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('drag-over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('drag-over'); addFiles([...e.dataTransfer.files]); });
+document.getElementById('file-input').addEventListener('change', e => addFiles([...e.target.files]));
+
+function addFiles(files) {
+  const imgs = files.filter(f => f.type.startsWith('image/'));
+  selectedFiles = mode === 'single' ? imgs.slice(0,1) : [...selectedFiles, ...imgs];
+  renderFiles();
+}
+
+function renderFiles() {
+  const el = document.getElementById('file-list');
+  el.innerHTML = '';
+  selectedFiles.forEach((f,i) => {
+    const d = document.createElement('div');
+    d.className = 'file-chip';
+    d.innerHTML = `<span class="name">📎 ${f.name}</span><span class="rm" onclick="removeFile(${i})">✕</span>`;
+    el.appendChild(d);
+  });
+  const btn = document.getElementById('run-btn');
+  const lbl = document.getElementById('btn-lbl');
+  if (selectedFiles.length) {
+    btn.disabled = false;
+    lbl.textContent = selectedFiles.length === 1 ? '▶ استخراج النص' : `▶ معالجة ${selectedFiles.length} صور`;
+  } else {
+    btn.disabled = true;
+    lbl.textContent = 'اختر صورة أولاً';
+  }
+}
+
+function removeFile(i) { selectedFiles.splice(i,1); renderFiles(); }
+
+function clearAll() {
+  selectedFiles = []; allResults = [];
+  renderFiles();
+  document.getElementById('cards').innerHTML = '';
+  document.getElementById('results-panel').style.display = 'none';
+  document.getElementById('summary').style.display = 'none';
+  document.getElementById('dl-strip').style.display = 'none';
+  document.getElementById('empty').style.display = 'block';
+  document.getElementById('err-box').style.display = 'none';
+}
+
+// ── Run ──────────────────────────────────────────────────
+async function runOCR() {
+  if (!selectedFiles.length) { showErr('الرجاء اختيار صورة'); return; }
+
+
+  setLoading(true); hideErr(); allResults = [];
+  const t0 = performance.now();
+
+  if (mode === 'single' || selectedFiles.length === 1) {
+    await doSingle(selectedFiles[0], key);
+  } else {
+    await doBatch(selectedFiles, key);
+  }
+
+  const elapsed = ((performance.now()-t0)/1000).toFixed(1);
+  showSummary(elapsed);
+  setLoading(false);
+}
+
+async function doSingle(file, key) {
+  setProgress(50, 'جارٍ المعالجة…');
+  const form = new FormData();
+  form.append('file', file);
+  try {
+    const res  = await fetch('/ocr/single', { method:'POST', body:form });
+    const data = await res.json();
+    setProgress(100, 'اكتمل!');
+    if (data.success) { allResults = [data.result]; renderCards([data.result]); }
+    else showErr(data.detail || 'فشل في المعالجة');
+  } catch(e) { showErr('خطأ في الاتصال: '+e.message); }
+}
+
+async function doBatch(files, key) {
+  setProgress(10, `رفع ${files.length} صور…`);
+  const form = new FormData();
+  files.forEach(f => form.append('files', f));
+  try {
+    setProgress(30, 'جارٍ المعالجة (قد يستغرق بضع دقائق)…');
+    const res  = await fetch('/ocr/batch', { method:'POST', body:form });
+    const data = await res.json();
+    setProgress(100, 'اكتمل!');
+    if (data.success) {
+      allResults = data.results;
+      renderCards(data.results);
+      const strip = document.getElementById('dl-strip');
+      const lnk   = document.getElementById('dl-link');
+      lnk.href = data.download_url;
+      lnk.download = `ocr_batch_${data.batch_id}.json`;
+      strip.style.display = 'flex';
+    } else showErr(data.detail || 'فشلت الدفعة');
+  } catch(e) { showErr('خطأ: '+e.message); }
+}
+
+// ── Render cards ─────────────────────────────────────────
+function renderCards(results) {
+  document.getElementById('empty').style.display = 'none';
+  document.getElementById('results-panel').style.display = 'block';
+  const container = document.getElementById('cards');
+
+  results.forEach((r, idx) => {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.style.animationDelay = `${idx*50}ms`;
+
+    // Badges
+    const langBadge = {arabic:'b-ar 🇲🇦 عربي',french:'b-fr 🇫🇷 فرنسي',
+      english:'b-en 🇬🇧 إنجليزي',mixed:'b-mx 🌐 مختلط'}[r.detected_language] || 'b-mx '+r.detected_language;
+    const [lbCls, lbTxt] = langBadge.split(' ', 1).concat(langBadge.slice(langBadge.indexOf(' ')+1).trim().split(' ').join(' '));
+    const qualBadge = {good:'b-good ✅ جيد',acceptable:'b-ok ⚠️ مقبول',poor:'b-poor 🔴 ضعيف'}[r.image_quality] || '';
+    const errBadge  = r.error ? `<span class="badge b-err">❌ خطأ</span>` : '';
+
+    // Page type label mapping
+    const typeLabels = {
+      arabic_essay:'مقال عربي', arabic_fill_blanks:'تعمير عربي',
+      arabic_table:'جدول عربي', arabic_comprehension:'فهم نص',
+      english_essay:'مقال إنجليزي', english_gap_fill:'تمارين إنجليزية',
+      french_essay:'مقال فرنسي', french_gap_fill:'تمارين فرنسية',
+      biology_diagram:'علوم/بيولوجيا', mixed_multilingual:'متعدد اللغات',
+      header_only:'صفحة غلاف', unknown:'غير محدد'
+    };
+    const typeLabel = typeLabels[r.page_type] || r.page_type;
+
+    // Build lang badge HTML
+    const langColors = {arabic:'b-ar',french:'b-fr',english:'b-en',mixed:'b-mx',unknown:'b-mx'};
+    const langNames  = {arabic:'🇲🇦 عربي',french:'🇫🇷 فرنسي',english:'🇬🇧 إنجليزي',mixed:'🌐 مختلط',unknown:'؟'};
+    const lc = langColors[r.detected_language] || 'b-mx';
+    const ln = langNames[r.detected_language]  || r.detected_language;
+
+    const [qc, qn] = r.image_quality === 'good' ? ['b-good','✅ جيد'] :
+                     r.image_quality === 'acceptable' ? ['b-ok','⚠️ مقبول'] : ['b-poor','🔴 ضعيف'];
+
+    // Answers HTML
+    const hasAnswers = r.structured_answers && r.structured_answers.length > 0;
+    const answersHTML = hasAnswers
+      ? r.structured_answers.map(a => {
+          const isBlank = a.is_blank;
+          const flags = [];
+          if (a.score_box)    flags.push(`<span class="qa-score">⬜ ${esc(a.score_box)}</span>`);
+          if (a.has_illegible)flags.push(`<span class="qa-flag">⚠️ تعذر القراءة</span>`);
+          if (a.answer_type)  flags.push(`<span class="qa-type">${esc(a.answer_type)}</span>`);
+          return `<div class="qa-block">
+            <div class="qa-q">س${esc(a.question_number||'')}${a.question_text ? ': '+esc(a.question_text) : ''}</div>
+            <div class="qa-a ${isBlank?'blank':''}">${esc(isBlank ? '[فارغ]' : a.answer_text||'')}</div>
+            ${flags.length ? `<div class="qa-meta">${flags.join('')}</div>` : ''}
+          </div>`;
+        }).join('')
+      : '';
+
+    // Stage timing chips
+    const stageChips = Object.entries(r.stage_times||{}).map(([k,v]) =>
+      `<div class="stage-chip">${esc(k)}: <span>${v}s</span></div>`).join('');
+
+    card.innerHTML = `
+      <div class="card-header">
+        <div>
+          <div class="card-filename">📄 ${esc(r.filename)}</div>
+          <div class="card-sub">صفحة ${esc(r.page_number||'—')}</div>
+        </div>
+        <div class="badges">
+          <span class="badge ${lc}">${ln}</span>
+          <span class="badge b-type">🗂 ${esc(typeLabel)}</span>
+          <span class="badge ${qc}">${qn}</span>
+          ${errBadge}
+        </div>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-item"><div class="k">الاسم</div><div class="v">${esc(r.student_name||'—')}</div></div>
+        <div class="info-item"><div class="k">رقم التسجيل</div><div class="v">${esc(r.student_id||'—')}</div></div>
+        <div class="info-item"><div class="k">القسم</div><div class="v">${esc(r.student_class||'—')}</div></div>
+        <div class="info-item"><div class="k">المادة</div><div class="v">${esc(r.subject||'—')}</div></div>
+        <div class="info-item"><div class="k">التاريخ</div><div class="v">${esc(r.exam_date||'—')}</div></div>
+        <div class="info-item"><div class="k">عدد الإجابات</div><div class="v">${r.structured_answers?.length||0}</div></div>
+      </div>
+
+      ${answersHTML ? `<div class="sec-lbl">الإجابات المستخرجة</div>${answersHTML}` : ''}
+
+      ${r.raw_ocr_text ? `<div class="sec-lbl">النص الكامل (OCR)</div>
+        <div class="ocr-raw">${esc(r.raw_ocr_text)}</div>` : ''}
+
+      ${r.confidence_notes ? `<div class="conf-note">💡 ${esc(r.confidence_notes)}</div>` : ''}
+      ${r.error ? `<div class="err-note">❌ ${esc(r.error)}</div>` : ''}
+
+      ${stageChips ? `<div class="stage-bar">${stageChips}</div>` : ''}
+    `;
+    container.appendChild(card);
+  });
+}
+
+// ── Summary ──────────────────────────────────────────────
+function showSummary(elapsed) {
+  const ok  = allResults.filter(r=>!r.error).length;
+  const err = allResults.length - ok;
+  const ans = allResults.reduce((s,r)=>s+(r.structured_answers?.length||0), 0);
+  document.getElementById('st-total').textContent = allResults.length;
+  document.getElementById('st-ok').textContent    = ok;
+  document.getElementById('st-err').textContent   = err;
+  document.getElementById('st-ans').textContent   = ans;
+  document.getElementById('st-time').textContent  = elapsed+'s';
+  document.getElementById('summary').style.display = 'flex';
+}
+
+// ── Helpers ──────────────────────────────────────────────
+function setLoading(on) {
+  const btn = document.getElementById('run-btn');
+  const lbl = document.getElementById('btn-lbl');
+  btn.disabled = on;
+  document.getElementById('prog-wrap').style.display = on ? 'block' : 'none';
+  if (on)  lbl.innerHTML = '<span class="spin"></span>جارٍ المعالجة…';
+  else     lbl.textContent = selectedFiles.length ? '▶ استخراج النص' : 'اختر صورة أولاً';
+}
+
+function setProgress(pct, label) {
+  document.getElementById('prog-inner').style.width = pct+'%';
+  document.getElementById('prog-lbl').textContent   = label;
+}
+
+function showErr(msg) {
+  const el = document.getElementById('err-box');
+  el.textContent = '⚠️ '+msg; el.style.display = 'block';
+}
+function hideErr() { document.getElementById('err-box').style.display='none'; }
+
+function esc(s) {
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;')
+    .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+function copyRaw() {
+  const txt = allResults.map(r=>`=== ${r.filename} ===\n${r.raw_ocr_text}`).join('\n\n');
+  navigator.clipboard.writeText(txt).then(()=>alert('تم النسخ ✅'));
+}
+
+function downloadCSV() {
+  const rows = [['filename','page','student_name','student_id','student_class',
+    'subject','language','page_type','question_number','question_text','answer_text',
+    'answer_type','score_box','is_blank','has_illegible']];
+  allResults.forEach(r => {
+    if (r.structured_answers?.length) {
+      r.structured_answers.forEach(a => rows.push([
+        r.filename, r.page_number, r.student_name, r.student_id, r.student_class,
+        r.subject, r.detected_language, r.page_type,
+        a.question_number, a.question_text, a.answer_text,
+        a.answer_type, a.score_box, a.is_blank, a.has_illegible
+      ]));
+    } else {
+      rows.push([r.filename, r.page_number, r.student_name, r.student_id, r.student_class,
+        r.subject, r.detected_language, r.page_type, '','',r.raw_ocr_text,'','',false,false]);
+    }
+  });
+  const csv = rows.map(r=>r.map(c=>`"${String(c||'').replace(/"/g,'""')}"`).join(',')).join('\n');
+  const blob = new Blob(['\uFEFF'+csv], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'ocr_results.csv';
+  a.click();
+}
+</script>
+</body>
+</html>
